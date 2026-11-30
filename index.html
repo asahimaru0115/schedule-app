@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="スケジュール">
+<title>スケジュール</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app" id="app">
+  <header class="month-bar">
+    <div class="month-title">
+      <span class="year" id="yearLabel"></span>
+      <h1 id="monthLabel"></h1>
+    </div>
+    <div class="month-nav">
+      <button type="button" class="today-btn" id="todayBtn">今日</button>
+      <button type="button" class="nav-btn" id="prevBtn" aria-label="前月">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button type="button" class="nav-btn" id="nextBtn" aria-label="次月">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="calendar" id="calendar">
+    <div class="weekdays">
+      <span class="sun">日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span class="sat">土</span>
+    </div>
+    <div class="days" id="days"></div>
+  </section>
+
+  <section class="day-panel">
+    <div class="day-head">
+      <h2><span id="dayLabel"></span><span class="dow" id="dowLabel"></span></h2>
+      <button type="button" class="add-btn" id="addBtn" aria-label="予定を追加">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <ul class="event-list" id="eventList"></ul>
+    <p class="empty" id="emptyMsg">予定はありません</p>
+  </section>
+</div>
+
+<!-- 予定の追加・編集シート -->
+<div class="overlay" id="sheetOverlay" hidden>
+  <form class="sheet" id="eventForm" novalidate>
+    <div class="sheet-handle"></div>
+    <h3 id="sheetTitle">予定を追加</h3>
+
+    <div class="field">
+      <input type="text" id="fTitle" class="title-input" maxlength="50" autocomplete="off" enterkeyhint="done" placeholder="タイトル" aria-label="タイトル">
+      <small class="error" id="titleError" hidden>タイトルを入力してください</small>
+    </div>
+
+    <div class="row">
+      <div class="field grow">
+        <label for="fDate">日付</label>
+        <div class="picker">
+          <span class="picker-text" id="fDateText"></span>
+          <input type="date" id="fDate">
+        </div>
+      </div>
+      <div class="field">
+        <label for="fTime">時刻</label>
+        <div class="picker">
+          <span class="picker-text" id="fTimeText"></span>
+          <input type="time" id="fTime">
+          <button type="button" class="clear-btn" id="clearTime" aria-label="時刻を消す" hidden>
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>色</label>
+      <div class="colors" id="fColors"></div>
+    </div>
+
+    <div class="field">
+      <label>繰り返し</label>
+      <div class="segment" id="fRepeat">
+        <button type="button" data-value="none">なし</button>
+        <button type="button" data-value="weekly">毎週</button>
+        <button type="button" data-value="monthly">毎月</button>
+      </div>
+    </div>
+
+    <div class="field" id="untilField" hidden>
+      <label for="fUntil">繰り返しの終了日</label>
+      <div class="picker">
+        <span class="picker-text" id="fUntilText"></span>
+        <input type="date" id="fUntil">
+        <button type="button" class="clear-btn" id="clearUntil" aria-label="終了日を消す" hidden>
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <small class="error" id="untilError" hidden>終了日は日付より後にしてください</small>
+    </div>
+
+    <div class="field">
+      <label for="fMemo">メモ</label>
+      <textarea id="fMemo" maxlength="200" rows="2"></textarea>
+    </div>
+
+    <div class="sheet-actions">
+      <button type="button" class="btn danger" id="deleteBtn" hidden>削除</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn" id="cancelBtn">キャンセル</button>
+      <button type="submit" class="btn primary">保存</button>
+    </div>
+  </form>
+</div>
+
+<!-- 確認ダイアログ -->
+<div class="overlay center" id="dialogOverlay" hidden>
+  <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dialogMsg">
+    <p id="dialogMsg"></p>
+    <div class="dialog-actions" id="dialogActions"></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
