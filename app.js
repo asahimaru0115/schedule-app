@@ -31,6 +31,7 @@ const el = {
   calendar: $('calendar'),
   dayLabel: $('dayLabel'),
   dowLabel: $('dowLabel'),
+  holLabel: $('holLabel'),
   eventList: $('eventList'),
   emptyMsg: $('emptyMsg'),
   addBtn: $('addBtn'),
@@ -71,6 +72,59 @@ const dayNumber = s => {
   const [y, m, d] = s.split('-').map(Number);
   return Math.round(Date.UTC(y, m - 1, d) / 864e5);
 };
+
+/* ===== 日本の祝日（国民の祝日に関する法律に沿って計算） ===== */
+const holidayCache = {};
+function holidaysOf(y) {
+  if (holidayCache[y]) return holidayCache[y];
+  const map = new Map();
+  const add = (m, d, name) => map.set(`${y}-${pad(m)}-${pad(d)}`, name);
+  const nthMonday = (m, n) => {
+    const first = new Date(y, m - 1, 1).getDay();
+    return 1 + ((8 - first) % 7) + (n - 1) * 7;
+  };
+  const base = y - 1980;
+  const shunbun = Math.floor(20.8431 + 0.242194 * base - Math.floor(base / 4));
+  const shubun = Math.floor(23.2488 + 0.242194 * base - Math.floor(base / 4));
+
+  add(1, 1, '元日');
+  add(1, nthMonday(1, 2), '成人の日');
+  add(2, 11, '建国記念の日');
+  if (y >= 2020) add(2, 23, '天皇誕生日');
+  add(3, shunbun, '春分の日');
+  add(4, 29, '昭和の日');
+  add(5, 3, '憲法記念日');
+  add(5, 4, 'みどりの日');
+  add(5, 5, 'こどもの日');
+  // 東京オリンピックの年は特例で日付が移動
+  if (y === 2020) { add(7, 23, '海の日'); add(7, 24, 'スポーツの日'); add(8, 10, '山の日'); }
+  else if (y === 2021) { add(7, 22, '海の日'); add(7, 23, 'スポーツの日'); add(8, 8, '山の日'); }
+  else { add(7, nthMonday(7, 3), '海の日'); add(8, 11, '山の日'); add(10, nthMonday(10, 2), 'スポーツの日'); }
+  add(9, nthMonday(9, 3), '敬老の日');
+  add(9, shubun, '秋分の日');
+  add(11, 3, '文化の日');
+  add(11, 23, '勤労感謝の日');
+
+  // 国民の休日：祝日に挟まれた平日
+  for (const ds of [...map.keys()]) {
+    const mid = parse(ds); mid.setDate(mid.getDate() + 1);
+    const next = parse(ds); next.setDate(next.getDate() + 2);
+    const midStr = toStr(mid);
+    if (!map.has(midStr) && map.has(toStr(next)) && mid.getDay() !== 0) map.set(midStr, '国民の休日');
+  }
+  // 振替休日：祝日が日曜なら、その後の祝日でない最初の日
+  for (const ds of [...map.keys()].sort()) {
+    const d = parse(ds);
+    if (d.getDay() !== 0) continue;
+    do { d.setDate(d.getDate() + 1); } while (map.has(toStr(d)));
+    map.set(toStr(d), '振替休日');
+  }
+  holidayCache[y] = map;
+  return map;
+}
+function holidayName(ds) {
+  return holidaysOf(Number(ds.slice(0, 4))).get(ds) || '';
+}
 
 /* ===== 状態 ===== */
 let events = load();
@@ -158,10 +212,12 @@ function renderCalendar() {
       if (d.getDay() === 6) btn.classList.add('sat');
       if (ds === today) btn.classList.add('today');
       if (ds === selected) btn.classList.add('selected');
+      const hol = holidayName(ds);
+      if (hol) btn.classList.add('holiday');
 
       const list = eventsOn(ds);
       btn.setAttribute('aria-label',
-        `${d.getMonth() + 1}月${d.getDate()}日` + (list.length ? `、予定${list.length}件` : ''));
+        `${d.getMonth() + 1}月${d.getDate()}日` + (hol ? `、${hol}` : '') + (list.length ? `、予定${list.length}件` : ''));
 
       const num = document.createElement('span');
       num.className = 'num';
@@ -180,6 +236,12 @@ function renderCalendar() {
       // 選択中の週：予定のタイトル
       const chips = document.createElement('span');
       chips.className = 'chips';
+      if (hol) {
+        const h = document.createElement('span');
+        h.className = 'hol';
+        h.textContent = hol;
+        chips.appendChild(h);
+      }
       list.slice(0, CHIP_MAX).forEach(ev => {
         const chip = document.createElement('span');
         chip.className = 'chip';
@@ -212,6 +274,9 @@ function renderDay() {
   const d = parse(selected);
   el.dayLabel.textContent = `${d.getMonth() + 1}月${d.getDate()}日`;
   el.dowLabel.textContent = WEEK_FULL[d.getDay()];
+  const hol = holidayName(selected);
+  el.holLabel.textContent = hol;
+  el.holLabel.hidden = !hol;
 
   const list = eventsOn(selected);
   const items = list.map(ev => {

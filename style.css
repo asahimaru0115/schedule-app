@@ -138,6 +138,7 @@ button {
 }
 .day.sun .num { color: var(--sun); }
 .day.sat .num { color: var(--sat); }
+.day.holiday .num { color: var(--sun); }
 .day.other { opacity: .28; }
 .day.today .num {
   background: var(--text);
@@ -180,6 +181,15 @@ button {
   .week.grow, .week.grow .day { animation: none; }
 }
 
+.hol {
+  padding: 0 2px;
+  font-size: 10px;
+  line-height: 13px;
+  color: var(--sun);
+  white-space: nowrap;
+  overflow: hidden;
+  text-align: center;
+}
 .chip {
   display: block;
   padding: 2px 4px 2px 5px;
@@ -216,6 +226,11 @@ button {
   font-size: 20px;
   font-weight: 600;
   letter-spacing: -.01em;
+}
+.day-head .hol-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--sun);
 }
 .day-head .dow {
   font-size: 13px;
