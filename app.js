@@ -321,7 +321,7 @@ el.app.addEventListener('touchend', e => {
   if (Math.abs(dx) >= SWIPE_MIN && Math.abs(dx) > Math.abs(dy) * 1.2) {
     changeMonth(dx < 0 ? 1 : -1);
   } else if (touchOnCalendar && Math.abs(dy) >= SWIPE_MIN_WEEK && Math.abs(dy) > Math.abs(dx) * 1.2) {
-    moveWeek(dy < 0 ? 1 : -1); // 上へスワイプで次の週
+    moveWeek(dy < 0 ? -1 : 1); // 上へスワイプで前の週、下へスワイプで次の週
   }
 }, { passive: true });
 
