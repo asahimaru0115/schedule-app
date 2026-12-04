@@ -1,6 +1,6 @@
 // オフラインでも起動できるように、アプリのファイルを端末に保存しておく。
 // アプリを更新したら CACHE の番号を1つ上げる（例：v1 → v2）と、スマホ側も新しいファイルに切り替わる。
-const CACHE = 'schedule-app-v5';
+const CACHE = 'schedule-app-v6';
 const APP_FILES = [
   './',
   './index.html',
@@ -13,7 +13,9 @@ const APP_FILES = [
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(APP_FILES)));
+  // ブラウザに残っている古いコピーを使わず、必ずサーバーから取り直して保存する
+  event.waitUntil(caches.open(CACHE).then(cache =>
+    cache.addAll(APP_FILES.map(url => new Request(url, { cache: 'reload' })))));
   self.skipWaiting();
 });
 
