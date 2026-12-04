@@ -51,17 +51,23 @@ button {
 :focus-visible { outline: 1.5px solid var(--text-2); outline-offset: 2px; }
 
 .app {
-  max-width: 480px;
+  max-width: 560px;
+  height: 100vh;
+  height: 100dvh;
   margin: 0 auto;
-  padding: calc(20px + env(safe-area-inset-top)) 14px calc(40px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  padding: calc(14px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));
+  overflow: hidden;
 }
 
 /* ===== 月の見出しと切り替え ===== */
 .month-bar {
+  flex: none;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  padding: 0 6px 18px;
+  padding: 0 6px 12px;
 }
 .month-title { display: flex; flex-direction: column; gap: 2px; }
 .year {
@@ -71,7 +77,7 @@ button {
   letter-spacing: .04em;
 }
 .month-title h1 {
-  font-size: 32px;
+  font-size: 30px;
   font-weight: 600;
   line-height: 1;
   letter-spacing: -.02em;
@@ -95,12 +101,21 @@ button {
 }
 .nav-btn:active, .today-btn:active { background: var(--surface-2); }
 
-/* ===== カレンダー ===== */
-.calendar { touch-action: none; user-select: none; -webkit-user-select: none; }
+/* ===== カレンダー（1か月全体） ===== */
+.calendar {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
 .weekdays {
+  flex: none;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  padding-bottom: 10px;
+  padding-bottom: 8px;
   text-align: center;
   font-size: 11px;
   font-weight: 500;
@@ -109,120 +124,140 @@ button {
 .weekdays .sun { color: var(--sun); opacity: .75; }
 .weekdays .sat { color: var(--sat); opacity: .75; }
 
-.days { display: flex; flex-direction: column; }
+.days {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: repeat(var(--rows, 5), minmax(0, 1fr));
+}
 .week {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  border-radius: 18px;
+  min-height: 0;
+  border-top: 1px solid var(--line);
 }
 .day {
-  height: 46px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  padding-top: 4px;
-  gap: 3px;
-  border-radius: 14px;
+  align-items: stretch;
+  padding: 4px 2px 2px;
+  border-radius: 8px;
   overflow: hidden;
+  touch-action: manipulation;
 }
+.day:active { background: var(--surface); }
 .day .num {
-  width: 30px;
-  height: 30px;
+  align-self: center;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  font-size: 15px;
-  font-weight: 400;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--text-2);
 }
-.day.sun .num { color: var(--sun); }
+.day.sun .num, .day.holiday .num { color: var(--sun); }
 .day.sat .num { color: var(--sat); }
-.day.holiday .num { color: var(--sun); }
-.day.other { opacity: .28; }
+.day.other { opacity: .3; }
 .day.today .num {
   background: var(--text);
   color: var(--bg);
-  font-weight: 600;
+  font-weight: 700;
 }
-.dots { display: flex; gap: 3px; height: 4px; }
-.dot { width: 4px; height: 4px; border-radius: 50%; }
-.chips { display: none; }
-
-/* 通常の週で選んだ日（数字に細い輪） */
-.week:not(.expanded) .day.selected:not(.today) .num { box-shadow: inset 0 0 0 1px var(--sub); }
-
-/* 選んだ週：1本の帯として縦に開き、その週の予定を見せる */
-.week.expanded {
-  margin: 6px 0;
-  padding: 4px;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-.week.expanded .day {
-  height: 124px;
-  align-items: stretch;
-  padding: 5px 3px 4px;
-}
-.week.expanded .day .num { align-self: center; }
-.week.expanded .day.selected { background: var(--raised); }
-.week.expanded .dots { display: none; }
-.week.expanded .chips {
+.dots { display: none; }
+.chips {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  margin-top: 4px;
+  gap: 2px;
+  margin-top: 3px;
+  overflow: hidden;
+  animation: fade .2s ease-out;
 }
-.week.grow .day { animation: open .28s var(--ease); }
-.week.grow { animation: band .28s var(--ease); }
-@keyframes open { from { height: 46px; } }
-@keyframes band { from { background: transparent; } }
-@media (prefers-reduced-motion: reduce) {
-  .week.grow, .week.grow .day { animation: none; }
-}
+@keyframes fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .chips { animation: none; } }
 
-.hol {
-  padding: 0 2px;
-  font-size: 10px;
-  line-height: 13px;
-  color: var(--sun);
+.chip, .hol, .more {
+  flex: none;
+  height: 16px;
+  line-height: 16px;
+  font-size: 10.5px;
   white-space: nowrap;
   overflow: hidden;
-  text-align: center;
 }
 .chip {
-  display: block;
-  padding: 2px 4px 2px 5px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--c) 16%, transparent);
+  padding: 0 3px 0 4px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--c) 20%, transparent);
   box-shadow: inset 2px 0 0 var(--c);
-  font-size: 10.5px;
-  line-height: 14px;
-  color: var(--text-2);
-  white-space: nowrap;
-  overflow: hidden;
+  color: var(--text);
   text-align: left;
 }
+.hol {
+  padding: 0 2px;
+  color: var(--sun);
+  text-align: center;
+}
 .more {
-  padding-left: 5px;
-  font-size: 10.5px;
+  padding-left: 4px;
   color: var(--sub);
   text-align: left;
 }
 
-/* ===== 選んだ日の予定 ===== */
-.day-panel { margin-top: 26px; }
+.hint {
+  flex: none;
+  padding: 10px 0 2px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--faint);
+}
+
+/* ===== 日の詳細を開いているとき：カレンダーを小さくして下に予定を出す ===== */
+.day-panel { display: none; }
+.app.day-mode .calendar { flex: none; }
+.app.day-mode .days {
+  flex: none;
+  grid-template-rows: repeat(var(--rows, 5), 44px);
+}
+.app.day-mode .week { border-top-color: transparent; }
+.app.day-mode .day { align-items: center; padding-top: 3px; gap: 3px; }
+.app.day-mode .chips { display: none; }
+.app.day-mode .dots { display: flex; gap: 3px; height: 4px; }
+.dot { width: 4px; height: 4px; border-radius: 50%; }
+.app.day-mode .day.selected { background: var(--raised); }
+.app.day-mode .day.selected:not(.today) .num { color: var(--text); font-weight: 700; }
+
+.app.day-mode .day-panel {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  margin: 14px -10px 0;
+  padding: 18px 14px calc(20px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  background: var(--surface);
+  border-radius: 22px 22px 0 0;
+  box-shadow: inset 0 1px 0 var(--line-strong);
+  animation: rise .26s var(--ease);
+}
+@keyframes rise { from { transform: translateY(40px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .app.day-mode .day-panel { animation: none; } }
+
 .day-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 4px 0 6px;
+  padding: 0 2px 0 4px;
   margin-bottom: 12px;
 }
 .day-head h2 {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 4px 10px;
   font-size: 20px;
   font-weight: 600;
   letter-spacing: -.01em;
@@ -240,21 +275,20 @@ button {
 .add-btn {
   width: 44px;
   height: 44px;
+  flex-shrink: 0;
   display: grid;
   place-items: center;
   border-radius: 50%;
   background: var(--text);
   color: var(--bg);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, .5);
 }
 .add-btn:active { transform: scale(.94); }
 
 .event-list {
   list-style: none;
   padding: 0;
-  background: var(--surface);
-  border-radius: 18px;
-  box-shadow: inset 0 0 0 1px var(--line);
+  background: var(--surface-2);
+  border-radius: 16px;
   overflow: hidden;
 }
 .event-list:empty { display: none; }
@@ -264,7 +298,7 @@ button {
   top: 0;
   left: 90px;
   right: 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--line-strong);
 }
 .event-item {
   position: relative;
@@ -272,9 +306,9 @@ button {
   display: flex;
   align-items: flex-start;
   text-align: left;
-  padding: 19px 16px 19px 0;
+  padding: 17px 16px 17px 0;
 }
-.event-item:active { background: var(--surface-2); }
+.event-item:active { background: var(--raised); }
 .event-item .ev-time {
   width: 62px;
   flex-shrink: 0;
@@ -311,7 +345,7 @@ button {
 .ev-repeat { flex-shrink: 0; }
 .ev-memo { overflow: hidden; text-overflow: ellipsis; }
 .empty {
-  padding: 36px 0;
+  padding: 28px 0;
   text-align: center;
   color: var(--faint);
   font-size: 13px;
@@ -553,3 +587,5 @@ input::placeholder, textarea::placeholder { color: var(--faint); }
 }
 .dialog-actions .btn { width: 100%; }
 .dialog-actions .btn.danger { padding: 0 20px; background: var(--raised); }
+
+.app.day-mode { padding-bottom: 0; }

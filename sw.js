@@ -1,6 +1,6 @@
 // オフラインでも起動できるように、アプリのファイルを端末に保存しておく。
 // アプリを更新したら CACHE の番号を1つ上げる（例：v1 → v2）と、スマホ側も新しいファイルに切り替わる。
-const CACHE = 'schedule-app-v3';
+const CACHE = 'schedule-app-v4';
 const APP_FILES = [
   './',
   './index.html',

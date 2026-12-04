@@ -15,7 +15,7 @@ const DEFAULT_COLOR = 'blue';
 const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
 const REPEAT_LABEL = { weekly: '毎週', monthly: '毎月' };
 const SWIPE_MIN = 50;      // 左右スワイプ（月）の最小距離 px
-const SWIPE_MIN_WEEK = 36; // 上下スワイプ（週）の最小距離 px
+const DOUBLE_TAP_MS = 280; // この時間内に同じ日付を2回押すとダブルタップ
 const WEEK_FULL = ['日曜日', '月曜日', '火曜日', '水曜日', '木曜日', '金曜日', '土曜日'];
 
 /* ===== 要素 ===== */
@@ -31,6 +31,8 @@ const el = {
   calendar: $('calendar'),
   dayLabel: $('dayLabel'),
   dowLabel: $('dowLabel'),
+  dayPanel: $('dayPanel'),
+  hint: $('hint'),
   holLabel: $('holLabel'),
   eventList: $('eventList'),
   emptyMsg: $('emptyMsg'),
@@ -131,6 +133,7 @@ let events = load();
 let viewYear = 0;
 let viewMonth = 0; // 0 = 1月
 let selected = todayStr();
+let mode = 'month'; // 'month' = 1か月全体 / 'day' = 選んだ日の詳細
 let editing = null; // { ev, occ } 編集中の予定と、押した日付
 let formColor = DEFAULT_COLOR;
 let formRepeat = 'none';
@@ -178,8 +181,8 @@ function eventsOn(ds) {
 }
 
 /* ===== 描画 ===== */
-const CHIP_MAX = 3; // 展開した週に1日あたり表示する予定の数
-let expandedWeek = null; // 展開中の週の先頭日（同じ週の中で日付を変えたときはアニメーションしない）
+const CHIP_H = 16;  // 予定1行の高さ（style.css の .chip と合わせる）
+const CHIP_GAP = 2;
 
 function renderCalendar() {
   el.yearLabel.textContent = viewYear;
@@ -188,21 +191,17 @@ function renderCalendar() {
   const first = new Date(viewYear, viewMonth, 1);
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
   const rows = Math.ceil((first.getDay() + daysInMonth) / 7);
+  el.days.style.setProperty('--rows', rows);
   const today = todayStr();
+  const cells = [];
   const frag = document.createDocumentFragment();
 
   for (let w = 0; w < rows; w++) {
     const week = document.createElement('div');
     week.className = 'week';
-    let weekStart = '';
-    let hasSelected = false;
-
     for (let i = 0; i < 7; i++) {
       const d = new Date(viewYear, viewMonth, 1 - first.getDay() + w * 7 + i);
       const ds = toStr(d);
-      if (i === 0) weekStart = ds;
-      if (ds === selected) hasSelected = true;
-
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'day';
@@ -211,7 +210,7 @@ function renderCalendar() {
       if (d.getDay() === 0) btn.classList.add('sun');
       if (d.getDay() === 6) btn.classList.add('sat');
       if (ds === today) btn.classList.add('today');
-      if (ds === selected) btn.classList.add('selected');
+      if (mode === 'day' && ds === selected) btn.classList.add('selected');
       const hol = holidayName(ds);
       if (hol) btn.classList.add('holiday');
 
@@ -223,7 +222,7 @@ function renderCalendar() {
       num.className = 'num';
       num.textContent = d.getDate();
 
-      // 通常の週：色付きの点
+      // 詳細表示中の小さいカレンダー用：色付きの点
       const dots = document.createElement('span');
       dots.className = 'dots';
       list.slice(0, 3).forEach(ev => {
@@ -233,41 +232,51 @@ function renderCalendar() {
         dots.appendChild(dot);
       });
 
-      // 選択中の週：予定のタイトル
+      // 1か月表示用：祝日と予定のタイトル（入る数はあとで計算）
       const chips = document.createElement('span');
       chips.className = 'chips';
-      if (hol) {
-        const h = document.createElement('span');
-        h.className = 'hol';
-        h.textContent = hol;
-        chips.appendChild(h);
-      }
-      list.slice(0, CHIP_MAX).forEach(ev => {
-        const chip = document.createElement('span');
-        chip.className = 'chip';
-        chip.style.setProperty('--c', COLOR_HEX[ev.color] || COLOR_HEX[DEFAULT_COLOR]);
-        chip.textContent = ev.title;
-        chips.appendChild(chip);
-      });
-      if (list.length > CHIP_MAX) {
-        const more = document.createElement('span');
-        more.className = 'more';
-        more.textContent = `+${list.length - CHIP_MAX}`;
-        chips.appendChild(more);
-      }
 
       btn.append(num, dots, chips);
       week.appendChild(btn);
-    }
-
-    if (hasSelected) {
-      week.classList.add('expanded');
-      if (weekStart !== expandedWeek) week.classList.add('grow');
-      expandedWeek = weekStart;
+      cells.push({ chips, hol, list });
     }
     frag.appendChild(week);
   }
   el.days.replaceChildren(frag);
+  if (mode === 'month') fillChips(cells);
+}
+
+// マスの高さに入るだけ予定を並べ、入りきらない分は「+2」のようにまとめる
+function fillChips(cells) {
+  if (!cells.length) return;
+  const height = cells[0].chips.clientHeight;
+  const capacity = Math.max(1, Math.floor((height + CHIP_GAP) / (CHIP_H + CHIP_GAP)));
+
+  cells.forEach(({ chips, hol, list }) => {
+    const items = [];
+    if (hol) items.push({ hol });
+    list.forEach(ev => items.push({ ev }));
+    const shown = items.length > capacity ? capacity - 1 : items.length;
+
+    items.slice(0, shown).forEach(item => {
+      const span = document.createElement('span');
+      if (item.hol) {
+        span.className = 'hol';
+        span.textContent = item.hol;
+      } else {
+        span.className = 'chip';
+        span.style.setProperty('--c', COLOR_HEX[item.ev.color] || COLOR_HEX[DEFAULT_COLOR]);
+        span.textContent = item.ev.title;
+      }
+      chips.appendChild(span);
+    });
+    if (shown < items.length) {
+      const more = document.createElement('span');
+      more.className = 'more';
+      more.textContent = `+${items.length - shown}`;
+      chips.appendChild(more);
+    }
+  });
 }
 
 function renderDay() {
@@ -328,10 +337,31 @@ function renderDay() {
 
 function render() {
   renderCalendar();
-  renderDay();
+  if (mode === 'day') renderDay();
+  el.hint.hidden = !(mode === 'month' && events.length === 0);
 }
 
-/* ===== 月・日付の移動 ===== */
+/* ===== 表示の切り替え（1か月全体 ⇔ 日の詳細） ===== */
+function setMode(next) {
+  mode = next;
+  el.app.classList.toggle('day-mode', mode === 'day');
+  render();
+}
+function openDetail(ds) {
+  selected = ds;
+  const d = parse(ds);
+  if (d.getFullYear() !== viewYear || d.getMonth() !== viewMonth) showMonthOf(ds);
+  setMode('day');
+  el.dayPanel.scrollTop = 0;
+  // Androidの「戻る」で1か月表示に戻れるようにする
+  try { history.pushState({ detail: true }, ''); } catch (e) { /* 何もしない */ }
+}
+function closeDetail() {
+  if (history.state && history.state.detail) history.back(); // popstate で1か月表示に戻る
+  else setMode('month');
+}
+
+/* ===== 月の移動 ===== */
 function showMonthOf(ds) {
   const d = parse(ds);
   viewYear = d.getFullYear();
@@ -341,42 +371,48 @@ function changeMonth(delta) {
   const d = new Date(viewYear, viewMonth + delta, 1);
   viewYear = d.getFullYear();
   viewMonth = d.getMonth();
-  // 今月なら今日、それ以外は1日を選ぶ
-  const today = new Date();
-  selected = (viewYear === today.getFullYear() && viewMonth === today.getMonth())
-    ? todayStr()
-    : toStr(d);
-  render();
-}
-function selectDate(ds) {
-  selected = ds;
-  const d = parse(ds);
-  if (d.getFullYear() !== viewYear || d.getMonth() !== viewMonth) showMonthOf(ds);
+  if (mode === 'day') closeDetail();
   render();
 }
 
 el.prevBtn.addEventListener('click', () => changeMonth(-1));
 el.nextBtn.addEventListener('click', () => changeMonth(1));
-el.todayBtn.addEventListener('click', () => selectDate(todayStr()));
-el.days.addEventListener('click', e => {
-  const btn = e.target.closest('.day');
-  if (btn) selectDate(btn.dataset.date);
+el.todayBtn.addEventListener('click', () => {
+  showMonthOf(todayStr());
+  if (mode === 'day') selected = todayStr();
+  render();
 });
 
-function moveWeek(delta) {
-  const d = parse(selected);
-  d.setDate(d.getDate() + 7 * delta);
-  selectDate(toStr(d));
-}
+/* 日付のタップ
+   1回：1か月表示 → その日の詳細／詳細表示中 → 1か月表示に戻る
+   2回（ダブルタップ）：その日の予定追加画面 */
+let tapTimer = null;
+let tapDate = null;
+el.days.addEventListener('click', e => {
+  const btn = e.target.closest('.day');
+  if (!btn) return;
+  const ds = btn.dataset.date;
+  if (tapTimer && tapDate === ds) {
+    clearTimeout(tapTimer);
+    tapTimer = null;
+    openForm(null, ds);
+    return;
+  }
+  if (tapTimer) clearTimeout(tapTimer);
+  tapDate = ds;
+  tapTimer = setTimeout(() => {
+    tapTimer = null;
+    if (mode === 'day') closeDetail();
+    else openDetail(ds);
+  }, DOUBLE_TAP_MS);
+});
 
-// 左右スワイプで月、カレンダー上の上下スワイプで週を切り替え
+// 左右スワイプで月を切り替え
 let touchX = null;
 let touchY = null;
-let touchOnCalendar = false;
 el.app.addEventListener('touchstart', e => {
   touchX = e.touches[0].clientX;
   touchY = e.touches[0].clientY;
-  touchOnCalendar = !!e.target.closest('.calendar');
 }, { passive: true });
 el.app.addEventListener('touchend', e => {
   if (touchX === null) return;
@@ -385,10 +421,15 @@ el.app.addEventListener('touchend', e => {
   touchX = touchY = null;
   if (Math.abs(dx) >= SWIPE_MIN && Math.abs(dx) > Math.abs(dy) * 1.2) {
     changeMonth(dx < 0 ? 1 : -1);
-  } else if (touchOnCalendar && Math.abs(dy) >= SWIPE_MIN_WEEK && Math.abs(dy) > Math.abs(dx) * 1.2) {
-    moveWeek(dy < 0 ? -1 : 1); // 上へスワイプで前の週、下へスワイプで次の週
   }
 }, { passive: true });
+
+// 画面の大きさが変わったら、マスに入る予定の数を計算し直す
+let resizeRaf = 0;
+window.addEventListener('resize', () => {
+  cancelAnimationFrame(resizeRaf);
+  resizeRaf = requestAnimationFrame(renderCalendar);
+});
 
 /* ===== フォーム（下からせり上がるシート） ===== */
 COLORS.forEach(c => {
@@ -442,13 +483,11 @@ el.clearTime.addEventListener('click', () => { el.fTime.value = ''; updatePicker
 el.clearUntil.addEventListener('click', () => { el.fUntil.value = ''; updatePickers(); });
 el.fTitle.addEventListener('input', () => { el.titleError.hidden = true; });
 
-let historyPushed = false;
-
 function openForm(ev = null, occ = selected) {
   editing = ev ? { ev, occ } : null;
   el.sheetTitle.hidden = !!ev; // 編集時は見出しを出さない
   el.fTitle.value = ev ? ev.title : '';
-  el.fDate.value = ev ? occ : selected;
+  el.fDate.value = occ;
   el.fTime.value = ev ? (ev.time || '') : '';
   el.fUntil.value = ev ? (ev.repeatUntil || '') : '';
   el.fMemo.value = ev ? (ev.memo || '') : '';
@@ -464,37 +503,33 @@ function openForm(ev = null, occ = selected) {
   if (!ev) setTimeout(() => el.fTitle.focus(), 50);
 
   // Androidの「戻る」でシートだけ閉じられるようにする
-  try {
-    history.pushState({ sheet: true }, '');
-    historyPushed = true;
-  } catch (e) {
-    historyPushed = false;
-  }
+  try { history.pushState({ sheet: true }, ''); } catch (e) { /* 何もしない */ }
 }
 
 function hideSheet() {
   el.sheetOverlay.classList.remove('open');
+  el.sheetOverlay.classList.add('closing');
   document.body.classList.remove('locked');
   document.activeElement && document.activeElement.blur();
   setTimeout(() => {
     if (!el.sheetOverlay.classList.contains('open')) el.sheetOverlay.hidden = true;
+    el.sheetOverlay.classList.remove('closing');
   }, 220);
   editing = null;
 }
 
 function closeForm() {
-  if (historyPushed) {
-    historyPushed = false;
-    history.back(); // popstate で hideSheet が呼ばれる
-  } else {
-    hideSheet();
-  }
+  if (history.state && history.state.sheet) history.back(); // popstate で hideSheet が呼ばれる
+  else hideSheet();
 }
 
 window.addEventListener('popstate', () => {
-  historyPushed = false;
   hideDialog();
-  if (!el.sheetOverlay.hidden) hideSheet();
+  if (!el.sheetOverlay.hidden && !el.sheetOverlay.classList.contains('closing')) {
+    hideSheet();
+    return;
+  }
+  if (mode === 'day' && !(history.state && history.state.detail)) setMode('month');
 });
 
 el.cancelBtn.addEventListener('click', closeForm);
@@ -530,7 +565,9 @@ function validate(data) {
 function finish(showDate) {
   save();
   closeForm();
-  selectDate(showDate);
+  if (mode === 'day') selected = showDate;
+  showMonthOf(showDate);
+  render();
 }
 
 el.form.addEventListener('submit', e => {
@@ -644,7 +681,7 @@ document.addEventListener('keydown', e => {
 });
 
 /* ===== 起動 ===== */
-el.addBtn.addEventListener('click', () => openForm());
+el.addBtn.addEventListener('click', () => openForm(null, selected));
 
 // 日付が変わった後にアプリへ戻ったとき「今日」の表示を更新する
 document.addEventListener('visibilitychange', () => {
