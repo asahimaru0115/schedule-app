@@ -424,6 +424,44 @@ el.app.addEventListener('touchend', e => {
   }
 }, { passive: true });
 
+// 詳細パネルを下へスワイプすると1か月表示に戻る
+const PANEL_CLOSE_DY = 70; // これ以上下へ引いたら閉じる px
+let panelStartY = null;
+let panelStartX = 0;
+let panelDy = 0;
+el.dayPanel.addEventListener('touchstart', e => {
+  // 予定一覧をスクロールしている途中（一番上でない）なら、閉じる操作にはしない
+  if (el.dayPanel.scrollTop > 0) { panelStartY = null; return; }
+  panelStartY = e.touches[0].clientY;
+  panelStartX = e.touches[0].clientX;
+  panelDy = 0;
+  el.dayPanel.style.transition = 'none';
+}, { passive: true });
+el.dayPanel.addEventListener('touchmove', e => {
+  if (panelStartY === null) return;
+  const dy = e.touches[0].clientY - panelStartY;
+  const dx = e.touches[0].clientX - panelStartX;
+  if (dy <= 0 || Math.abs(dx) > dy) { panelDy = 0; el.dayPanel.style.transform = ''; return; }
+  panelDy = dy;
+  el.dayPanel.style.transform = `translateY(${dy}px)`; // 指に合わせてパネルが下がる
+}, { passive: true });
+el.dayPanel.addEventListener('touchend', () => {
+  if (panelStartY === null) return;
+  panelStartY = null;
+  el.dayPanel.style.transition = 'transform .2s cubic-bezier(.2, .7, .2, 1)';
+  if (panelDy >= PANEL_CLOSE_DY) {
+    el.dayPanel.style.transform = 'translateY(100%)';
+    setTimeout(() => {
+      el.dayPanel.style.transition = '';
+      el.dayPanel.style.transform = '';
+      closeDetail();
+    }, 200);
+  } else {
+    el.dayPanel.style.transform = '';
+  }
+  panelDy = 0;
+});
+
 // 画面の大きさが変わったら、マスに入る予定の数を計算し直す
 let resizeRaf = 0;
 window.addEventListener('resize', () => {

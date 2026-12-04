@@ -233,10 +233,11 @@ button {
 
 .app.day-mode .day-panel {
   display: block;
+  overscroll-behavior: contain;
   flex: 1;
   min-height: 0;
   margin: 14px -10px 0;
-  padding: 18px 14px calc(20px + env(safe-area-inset-bottom));
+  padding: 8px 14px calc(20px + env(safe-area-inset-bottom));
   overflow-y: auto;
   background: var(--surface);
   border-radius: 22px 22px 0 0;
@@ -246,6 +247,13 @@ button {
 @keyframes rise { from { transform: translateY(40px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .app.day-mode .day-panel { animation: none; } }
 
+.panel-handle {
+  width: 36px;
+  height: 4px;
+  margin: 0 auto 14px;
+  border-radius: 2px;
+  background: var(--line-strong);
+}
 .day-head {
   display: flex;
   align-items: center;
